@@ -2,10 +2,10 @@ import json
 import boto3
 import os
 from datetime import datetime
+import requests
 
-# Initialize clients
+# Initialize DynamoDB client
 dynamodb = boto3.resource('dynamodb')
-ses_client = boto3.client('ses', region_name=os.environ.get('AWS_REGION', 'us-east-1'))
 
 # DynamoDB table for tracking sent emails
 table_name = os.environ.get('DYNAMODB_TABLE', 'email-tracking')
@@ -85,52 +85,68 @@ def track_email(email, token):
 
 
 def send_verification_email(email, first_name, verification_link):
-    """Send verification email using AWS SES"""
+    """Send verification email using SendGrid API"""
     
-    sender = os.environ.get('SENDER_EMAIL', 'noreply@pateltushar.me')
+    sendgrid_api_key = os.environ.get('SENDGRID_API_KEY')
+    sender_email = os.environ.get('SENDER_EMAIL', 'noreply@pateltushar.me')
     
-    subject = "Verify your email address"
+    url = "https://api.sendgrid.com/v3/mail/send"
     
-    body_text = f"""
-    Hi {first_name},
+    headers = {
+        "Authorization": f"Bearer {sendgrid_api_key}",
+        "Content-Type": "application/json"
+    }
     
-    Thank you for creating an account!
-    
-    Please verify your email address by clicking the link below:
-    {verification_link}
-    
-    This link will expire in 2 minutes.
-    
-    If you didn't create an account, please ignore this email.
-    
-    Thanks,
-    The Team
-    """
-    
-    body_html = f"""
-    <html>
-    <head></head>
-    <body>
-      <h2>Hi {first_name},</h2>
-      <p>Thank you for creating an account!</p>
-      <p>Please verify your email address by clicking the link below:</p>
-      <p><a href="{verification_link}">Verify Email</a></p>
-      <p>This link will expire in 2 minutes.</p>
-      <p>If you didn't create an account, please ignore this email.</p>
-      <br>
-      <p>Thanks,<br>The Team</p>
-    </body>
-    </html>
-    """
-    
-    ses_client.send_email(
-        Source=sender,
-        Destination={'ToAddresses': [email]},
-        Message={
-            'Subject': {'Data': subject},
-            'Body': {
-                'Text': {'Data': body_text},
-                'Html': {'Data': body_html}
+    data = {
+        "personalizations": [
+            {
+                "to": [{"email": email}],
+                "subject": "Verify your email address"
             }
-        }
-    )
+        ],
+        "from": {"email": sender_email},
+        "content": [
+            {
+                "type": "text/plain",
+                "value": f"""
+Hi {first_name},
+
+Thank you for creating an account!
+
+Please verify your email address by clicking the link below:
+{verification_link}
+
+This link will expire in 2 minutes.
+
+If you didn't create an account, please ignore this email.
+
+Thanks,
+The Team
+"""
+            },
+            {
+                "type": "text/html",
+                "value": f"""
+<html>
+<body>
+  <h2>Hi {first_name},</h2>
+  <p>Thank you for creating an account!</p>
+  <p>Please verify your email address by clicking the link below:</p>
+  <p><a href="{verification_link}">Verify Email</a></p>
+  <p>This link will expire in 2 minutes.</p>
+  <p>If you didn't create an account, please ignore this email.</p>
+  <br>
+  <p>Thanks,<br>The Team</p>
+</body>
+</html>
+"""
+            }
+        ]
+    }
+    
+    response = requests.post(url, headers=headers, json=data)
+    
+    if response.status_code not in [200, 202]:
+        raise Exception(f"SendGrid API error: {response.status_code} - {response.text}")
+    
+    print(f"Email sent successfully to {email}")
