@@ -1,12 +1,16 @@
 name: Lambda CI/CD
 
 on:
-  push:
-    branches: [ main ]
+   pull_request:
+    types: 
+      - closed
+    branches:
+      - main
 
 jobs:
   deploy:
     name: Deploy to AWS Lambda
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     
     steps:
