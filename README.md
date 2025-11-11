@@ -14,3 +14,4 @@ Automated via GitHub Actions on push to main.
 **3. Create `requirements.txt`:**
 ```
 boto3>=1.28.0
+requests>=2.31.0
