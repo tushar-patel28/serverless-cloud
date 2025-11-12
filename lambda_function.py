@@ -64,7 +64,9 @@ def lambda_handler(event, context):
             }
         
         # Send verification email
-        verification_link = f"http://{domain}/v1/user/verify?email={email}&token={token}"
+        # Use URL encoding for email parameter to handle special characters
+        from urllib.parse import quote
+        verification_link = f"http://{domain}/v1/user/verify?email={quote(email)}&token={token}"
         print(f"Verification link: {verification_link}")
         
         send_verification_email(email, first_name, verification_link)
@@ -158,7 +160,7 @@ Thank you for creating an account!
 Please verify your email address by clicking the link below:
 {verification_link}
 
-This link will expire in 2 minutes.
+This link will expire in 1 minutes.
 
 If you didn't create an account, please ignore this email.
 
@@ -175,7 +177,7 @@ The Team
   <p>Thank you for creating an account!</p>
   <p>Please verify your email address by clicking the link below:</p>
   <p><a href="{verification_link}">Verify Email</a></p>
-  <p>This link will expire in 2 minutes.</p>
+  <p>This link will expire in 1 minutes.</p>
   <p>If you didn't create an account, please ignore this email.</p>
   <br>
   <p>Thanks,<br>The Team</p>

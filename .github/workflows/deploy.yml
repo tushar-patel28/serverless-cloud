@@ -30,6 +30,9 @@ jobs:
       run: |
         zip -r lambda_function.zip . -x "*.git*" -x "*.github*" -x "README.md"
     
+    # ============================================
+    # Deploy to DEV Account
+    # ============================================
     - name: Configure AWS credentials - DEV
       uses: aws-actions/configure-aws-credentials@v2
       with:
@@ -42,3 +45,23 @@ jobs:
         aws lambda update-function-code \
           --function-name dev-email-verification \
           --zip-file fileb://lambda_function.zip
+        
+        echo "Lambda deployed to DEV account"
+    
+    # ============================================
+    # Deploy to DEMO Account
+    # ============================================
+    # - name: Configure AWS credentials - DEMO
+    #   uses: aws-actions/configure-aws-credentials@v2
+    #   with:
+    #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEMO }}
+    #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEMO }}
+    #     aws-region: us-east-1
+    
+    # - name: Deploy to DEMO Lambda
+    #   run: |
+    #     aws lambda update-function-code \
+    #       --function-name demo-email-verification \
+    #       --zip-file fileb://lambda_function.zip
+        
+    #     echo "Lambda deployed to DEMO account"
