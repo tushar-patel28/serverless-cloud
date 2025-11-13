@@ -1,16 +1,29 @@
 name: Lambda CI/CD
 
 on:
-   pull_request:
+  pull_request:
     types: 
       - closed
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        type: choice
+        options:
+          - dev
+          - demo
+          - both
+
+env:
+  DEFAULT_ENVIRONMENT: demo  # Change to 'dev', 'demo', or 'both'
 
 jobs:
   deploy:
     name: Deploy to AWS Lambda
-    if: github.event.pull_request.merged == true
+    if: github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     
     steps:
@@ -30,28 +43,42 @@ jobs:
       run: |
         zip -r lambda_function.zip . -x "*.git*" -x "*.github*" -x "README.md"
     
+    - name: Determine deployment target
+      id: determine-env
+      run: |
+        if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+          TARGET="${{ github.event.inputs.environment }}"
+        else
+          TARGET="${{ env.DEFAULT_ENVIRONMENT }}"
+        fi
+        echo "target=$TARGET" >> $GITHUB_OUTPUT
+        echo "Deploying to: $TARGET"
+    
     # ============================================
     # Deploy to DEV Account
     # ============================================
-    # - name: Configure AWS credentials - DEV
-    #   uses: aws-actions/configure-aws-credentials@v2
-    #   with:
-    #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEV }}
-    #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEV }}
-    #     aws-region: us-east-1
+    - name: Configure AWS credentials - DEV
+      if: steps.determine-env.outputs.target == 'dev' || steps.determine-env.outputs.target == 'both'
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEV }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEV }}
+        aws-region: us-east-1
     
-    # - name: Deploy to DEV Lambda
-    #   run: |
-    #     aws lambda update-function-code \
-    #       --function-name dev-email-verification \
-    #       --zip-file fileb://lambda_function.zip
+    - name: Deploy to DEV Lambda
+      if: steps.determine-env.outputs.target == 'dev' || steps.determine-env.outputs.target == 'both'
+      run: |
+        aws lambda update-function-code \
+          --function-name dev-email-verification \
+          --zip-file fileb://lambda_function.zip
         
-    #     echo "Lambda deployed to DEV account"
+        echo "✅ Lambda deployed to DEV account"
     
     # ============================================
     # Deploy to DEMO Account
     # ============================================
     - name: Configure AWS credentials - DEMO
+      if: steps.determine-env.outputs.target == 'demo' || steps.determine-env.outputs.target == 'both'
       uses: aws-actions/configure-aws-credentials@v2
       with:
         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEMO }}
@@ -59,9 +86,16 @@ jobs:
         aws-region: us-east-1
     
     - name: Deploy to DEMO Lambda
+      if: steps.determine-env.outputs.target == 'demo' || steps.determine-env.outputs.target == 'both'
       run: |
         aws lambda update-function-code \
           --function-name demo-email-verification \
           --zip-file fileb://lambda_function.zip
         
-        echo "Lambda deployed to DEMO account"
+        echo "✅ Lambda deployed to DEMO account"
+    
+    - name: Deployment Summary
+      run: |
+        echo "================================================"
+        echo "Deployment completed for: ${{ steps.determine-env.outputs.target }}"
+        echo "================================================"
