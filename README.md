@@ -15,3 +15,5 @@ Automated via GitHub Actions on push to main.
 ```
 boto3>=1.28.0
 requests>=2.31.0
+
+Environment in workflow to decide where to deploy
